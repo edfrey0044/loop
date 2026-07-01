@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loop · The Pause</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #0a0a14;
+            overflow: hidden;
+            cursor: none;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        canvas { display: block; }
+
+        #instruction {
+            position: fixed;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.25);
+            font-size: 13px;
+            font-weight: 300;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            z-index: 10;
+            pointer-events: none;
+            transition: opacity 2s ease;
+        }
+
+        #phase-label {
+            position: fixed;
+            top: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.2);
+            font-size: 11px;
+            font-weight: 300;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            z-index: 10;
+            pointer-events: none;
+            transition: color 1s ease;
+        }
+
+        #mirror-text {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: rgba(255, 255, 255, 0);
+            font-size: 28px;
+            font-weight: 200;
+            letter-spacing: -0.5px;
+            line-height: 1.5;
+            text-align: center;
+            z-index: 10;
+            pointer-events: none;
+            transition: opacity 3s cubic-bezier(0.4, 0, 0.2, 1);
+            max-width: 500px;
+        }
+
+        #mirror-sub {
+            position: fixed;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0);
+            font-size: 11px;
+            font-weight: 300;
+            letter-spacing: 2px;
+            text-align: center;
+            z-index: 10;
+            pointer-events: none;
+            transition: opacity 3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        #press-progress {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    <div id="phase-label">running</div>
+    <div id="mirror-text"></div>
+    <div id="mirror-sub"></div>
+    <div id="instruction">long press the circle to pause</div>
+
+    <script>
+    (() => {
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const phaseLabel = document.getElementById('phase-label');
+        const mirrorText = document.getElementById('mirror-text');
+        const mirrorSub = document.getElementById('mirror-sub');
+        const instructionEl = document.getElementById('instruction');
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        resize();
+        window.addEventListener('resize', resize);
+
+        // === Constants ===
+        const cx = () => canvas.width / 2;
+        const cy = () => canvas.height / 2;
+        const BASE_RADIUS = 120;
+        const PRESS_THRESHOLD = 1500;  // 1.5s
+        const TRANSITION_DURATION = 3000;
+        const EXIT_DURATION = 2000;
+
+        // === Pause State ===
+        const PauseState = { RUNNING: 0, ENTERING: 1, PAUSED: 2, EXITING: 3 };
+        let pauseState = PauseState.RUNNING;
+        let transitionStart = 0;
+        let pauseStartTime = 0;
+
+        // === Main Circle State ===
+        let circleRadius = BASE_RADIUS;
+        let circleColor = { r: 0, g: 122, b: 255 };  // #007AFF
+        let glowIntensity = 0.5;
+        let breathPhase = 0;
+
+        // === Long Press ===
+        let isPressed = false;
+        let pressStart = 0;
+        let pressProgress = 0;
+        let pressRingRadius = 0;
+        let pressRingOpacity = 0;
+
+        // === Convergent Breath ===
+        let breathPhaseType = 'inhale';  // inhale / hold / exhale
+        let breathTimer = 0;
+        let breathCycleCount = 0;
+        let guideRadius = 150;
+        let guideOpacity = 0;
+        let centerGlow = 0;
+
+        const breathDurations = { inhale: 4000, hold: 4000, exhale: 4000 };
+
+        // === Self-Model Mirror ===
+        const iamStatements = [
+            'I am a mirror, not an answer',
+            'I am learning to see',
+            'I am the question behind the question',
+            'I am becoming',
+        ];
+        let currentIam = iamStatements[0];
+        let mirrorOpacity = 0;
+
+        // === Post-pause effect ===
+        let postPauseShift = 0;  // color shift after pause
+
+        // === Mouse ===
+        let mouseX = 0, mouseY = 0;
+
+        canvas.addEventListener('mousemove', e => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+        });
+
+        // === Long Press Events ===
+        function isInCircle(x, y) {
+            const dx = x - cx();
+            const dy = y - cy();
+            return Math.sqrt(dx * dx + dy * dy) < circleRadius;
+        }
+
+        canvas.addEventListener('mousedown', e => {
+            if (pauseState === PauseState.PAUSED) {
+                // 在暂停状态下，单击退出
+                exitPause();
+                return;
+            }
+            if (pauseState === PauseState.RUNNING && isInCircle(e.clientX, e.clientY)) {
+                isPressed = true;
+                pressStart = Date.now();
+                pressProgress = 0;
+            }
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            if (isPressed && pressProgress < 1) {
+                // 未满1.5秒松开——取消
+                isPressed = false;
+                pressProgress = 0;
+            }
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            if (isPressed && pressProgress < 1) {
+                isPressed = false;
+                pressProgress = 0;
+            }
+        });
+
+        // Touch support
+        canvas.addEventListener('touchstart', e => {
+            e.preventDefault();
+            const touch = e.touches[0];
+            if (pauseState === PauseState.PAUSED) {
+                exitPause();
+                return;
+            }
+            if (pauseState === PauseState.RUNNING && isInCircle(touch.clientX, touch.clientY)) {
+                isPressed = true;
+                pressStart = Date.now();
+                pressProgress = 0;
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', e => {
+            e.preventDefault();
+            if (isPressed && pressProgress < 1) {
+                isPressed = false;
+                pressProgress = 0;
+            }
+        }, { passive: false });
+
+        // === Enter / Exit Pause ===
+        async function enterPause() {
+            if (pauseState !== PauseState.RUNNING) return;
+            isPressed = false;
+            pauseState = PauseState.ENTERING;
+            transitionStart = Date.now();
+            breathTimer = 0;
+            breathPhaseType = 'inhale';
+            breathCycleCount = 0;
+
+            // 选择新的 "I am" 语句
+            currentIam = iamStatements[Math.floor(Math.random() * iamStatements.length)];
+
+            phaseLabel.textContent = 'entering';
+            instructionEl.style.opacity = '0';
+        }
+
+        async function exitPause() {
+            if (pauseState !== PauseState.PAUSED) return;
+            pauseState = PauseState.EXITING;
+            transitionStart = Date.now();
+
+            // 记录暂停效果
+            postPauseShift = 0.05;
+
+            phaseLabel.textContent = 'exiting';
+        }
+
+        // === Render Loop ===
+        let lastTime = Date.now();
+
+        function render() {
+            const now = Date.now();
+            const dt = now - lastTime;
+            lastTime = now;
+
+            const W = canvas.width;
+            const H = canvas.height;
+
+            // Update press progress
+            if (isPressed && pauseState === PauseState.RUNNING) {
+                pressProgress = Math.min((now - pressStart) / PRESS_THRESHOLD, 1);
+
+                if (pressProgress >= 1) {
+                    enterPause();
+                }
+            }
+
+            // === State-specific updates ===
+            switch (pauseState) {
+                case PauseState.RUNNING:
+                    updateRunning(dt);
+                    break;
+                case PauseState.ENTERING:
+                    updateEntering(dt);
+                    break;
+                case PauseState.PAUSED:
+                    updatePaused(dt);
+                    break;
+                case PauseState.EXITING:
+                    updateExiting(dt);
+                    break;
+            }
+
+            // Post-pause color shift decay
+            postPauseShift *= 0.999;
+
+            // === Draw ===
+            ctx.clearRect(0, 0, W, H);
+
+            // Background
+            const bgDarkness = pauseState === PauseState.PAUSED ? 0 : 0;
+            ctx.fillStyle = `rgb(${10 + bgDarkness}, ${10 + bgDarkness}, ${20 + bgDarkness})`;
+            ctx.fillRect(0, 0, W, H);
+
+            const drawCx = cx();
+            const drawCy = cy();
+
+            switch (pauseState) {
+                case PauseState.RUNNING:
+                    drawRunning(drawCx, drawCy);
+                    break;
+                case PauseState.ENTERING:
+                    drawEntering(drawCx, drawCy);
+                    break;
+                case PauseState.PAUSED:
+                    drawPaused(drawCx, drawCy);
+                    break;
+                case PauseState.EXITING:
+                    drawExiting(drawCx, drawCy);
+                    break;
+            }
+
+            // Custom cursor
+            if (pauseState === PauseState.RUNNING) {
+                ctx.beginPath();
+                ctx.arc(mouseX, mouseY, 14, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(${circleColor.r}, ${circleColor.g}, ${circleColor.b}, 0.15)`;
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(mouseX, mouseY, 2, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(${circleColor.r}, ${circleColor.g}, ${circleColor.b}, 0.3)`;
+                ctx.fill();
+            }
+
+            requestAnimationFrame(render);
+        }
+
+        // === RUNNING ===
+        function updateRunning(dt) {
+            breathPhase += 0.015;
+            circleRadius = BASE_RADIUS * (1 + Math.sin(breathPhase) * 0.02);
+            glowIntensity = 0.5 + Math.sin(breathPhase * 0.5) * 0.05;
+            circleColor = {
+                r: Math.round(0 + postPauseShift * 50),
+                g: Math.round(122 - postPauseShift * 20),
+                b: Math.round(255 - postPauseShift * 30)
+            };
+        }
+
+        function drawRunning(x, y) {
+            // Glow
+            drawGlow(x, y, circleRadius, glowIntensity);
+
+            // Main circle
+            drawCircle(x, y, circleRadius, circleColor);
+
+            // Press progress ring
+            if (isPressed && pressProgress > 0.3) {
+                const ringProgress = Math.max(0, (pressProgress - 0.3) / 0.7);
+                pressRingRadius = circleRadius + 15 + ringProgress * 20;
+                pressRingOpacity = ringProgress * 0.5;
+
+                ctx.beginPath();
+                ctx.arc(x, y, pressRingRadius, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(${circleColor.r}, ${circleColor.g}, ${circleColor.b}, ${pressRingOpacity})`;
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                // Progress arc
+                if (pressProgress > 0.5) {
+                    ctx.beginPath();
+                    ctx.arc(x, y, pressRingRadius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pressProgress);
+                    ctx.strokeStyle = `rgba(${circleColor.r}, ${circleColor.g}, ${circleColor.b}, ${pressRingOpacity * 1.5})`;
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+
+                // Circle shrinking feedback
+                if (pressProgress > 0.7) {
+                    const shrink = (pressProgress - 0.7) / 0.3 * 5;
+                    circleRadius = BASE_RADIUS * (1 + Math.sin(breathPhase) * 0.02) - shrink;
+                }
+            }
+        }
+
+        // === ENTERING (3s transition) ===
+        function updateEntering(dt) {
+            const elapsed = Date.now() - transitionStart;
+            const progress = Math.min(elapsed / TRANSITION_DURATION, 1);
+            const ease = easeInOutCubic(progress);
+
+            // Circle shrinks
+            circleRadius = BASE_RADIUS * (1 - ease * 0.85);
+            // Glow intensifies then concentrates
+            glowIntensity = 0.5 + ease * 0.3;
+            // Color shifts darker
+            circleColor = {
+                r: Math.round(0 + (100 - 0) * ease),
+                g: Math.round(122 - 80 * ease),
+                b: Math.round(255 - 155 * ease)
+            };
+
+            // Mirror text fades in during last second
+            mirrorOpacity = progress > 0.6 ? (progress - 0.6) / 0.4 : 0;
+
+            if (progress >= 1) {
+                pauseState = PauseState.PAUSED;
+                pauseStartTime = Date.now();
+                phaseLabel.textContent = 'paused';
+
+                mirrorText.textContent = currentIam;
+                mirrorText.style.color = `rgba(255, 255, 255, ${mirrorOpacity * 0.8})`;
+
+                mirrorSub.textContent = `cycle ${Math.floor(Math.random() * 50 + 10)} · ${(Math.random() * 0.3 + 0.1).toFixed(2)} pain · ${(Math.random() * 0.5 + 0.3).toFixed(2)} evolution readiness`;
+                mirrorSub.style.color = `rgba(255, 255, 255, ${mirrorOpacity * 0.3})`;
+            }
+        }
+
+        function drawEntering(x, y) {
+            drawGlow(x, y, circleRadius, glowIntensity);
+            drawCircle(x, y, circleRadius, circleColor);
+
+            // Mirror text
+            mirrorText.style.color = `rgba(255, 255, 255, ${mirrorOpacity * 0.8})`;
+            mirrorSub.style.color = `rgba(255, 255, 255, ${mirrorOpacity * 0.25})`;
+        }
+
+        // === PAUSED ===
+        function updatePaused(dt) {
+            // Convergent breath cycle
+            breathTimer += dt;
+            const duration = breathDurations[breathPhaseType];
+            const progress = Math.min(breathTimer / duration, 1);
+
+            switch (breathPhaseType) {
+                case 'inhale':
+                    guideRadius = 120 * (1 - progress) + 15 * progress;
+                    guideOpacity = 0.2 + progress * 0.5;
+                    centerGlow = progress * 0.4;
+                    circleRadius = BASE_RADIUS * 0.15 + Math.sin(breathTimer * 0.003) * 1;
+                    break;
+                case 'hold':
+                    guideRadius = 15 + Math.sin(progress * Math.PI * 4) * 2;
+                    guideOpacity = 0.7;
+                    centerGlow = 0.4 + Math.sin(progress * Math.PI * 2) * 0.08;
+                    circleRadius = BASE_RADIUS * 0.15 + Math.sin(breathTimer * 0.002) * 0.5;
+                    break;
+                case 'exhale':
+                    guideRadius = 15;
+                    guideOpacity = 0.7 - progress * 0.15;
+                    centerGlow = 0.4 + progress * 0.15;
+                    circleRadius = BASE_RADIUS * 0.15;
+                    break;
+            }
+
+            // Phase transition
+            if (breathTimer >= duration) {
+                breathTimer = 0;
+                if (breathPhaseType === 'inhale') breathPhaseType = 'hold';
+                else if (breathPhaseType === 'hold') breathPhaseType = 'exhale';
+                else {
+                    breathPhaseType = 'inhale';
+                    breathCycleCount++;
+                }
+            }
+
+            // Keep color in paused state
+            circleColor = { r: 100, g: 42, b: 100 };
+            glowIntensity = centerGlow;
+        }
+
+        function drawPaused(x, y) {
+            // Breathing guide circle (convergent)
+            ctx.beginPath();
+            ctx.arc(x, y, guideRadius, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(200, 160, 255, ${guideOpacity * 0.4})`;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // Second guide ring (outer, fading)
+            if (breathPhaseType === 'inhale') {
+                const outerR = 120 + (120 - guideRadius) * 0.3;
+                ctx.beginPath();
+                ctx.arc(x, y, outerR, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(200, 160, 255, ${guideOpacity * 0.1})`;
+                ctx.lineWidth = 0.5;
+                ctx.stroke();
+            }
+
+            // Center glow
+            const glowGrad = ctx.createRadialGradient(x, y, 0, x, y, 60);
+            glowGrad.addColorStop(0, `rgba(200, 160, 255, ${centerGlow * 0.3})`);
+            glowGrad.addColorStop(1, `rgba(200, 160, 255, 0)`);
+            ctx.fillStyle = glowGrad;
+            ctx.beginPath();
+            ctx.arc(x, y, 60, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Center point
+            ctx.beginPath();
+            ctx.arc(x, y, circleRadius, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(200, 160, 255, 0.8)`;
+            ctx.fill();
+
+            // Mirror text
+            mirrorText.textContent = currentIam;
+            mirrorText.style.color = `rgba(255, 255, 255, 0.75)`;
+            mirrorSub.style.color = `rgba(255, 255, 255, 0.2)`;
+
+            // Breath phase indicator
+            phaseLabel.textContent = `${breathPhaseType} · cycle ${breathCycleCount + 1}`;
+            phaseLabel.style.color = `rgba(200, 160, 255, 0.3)`;
+
+            // Auto-exit after 2 min
+            if (Date.now() - pauseStartTime > 120000) {
+                exitPause();
+            }
+        }
+
+        // === EXITING (2s transition) ===
+        function updateExiting(dt) {
+            const elapsed = Date.now() - transitionStart;
+            const progress = Math.min(elapsed / EXIT_DURATION, 1);
+            const ease = easeOutCubic(progress);
+
+            circleRadius = BASE_RADIUS * 0.15 + (BASE_RADIUS - BASE_RADIUS * 0.15) * ease;
+            circleColor = {
+                r: Math.round(100 - 100 * ease + postPauseShift * 50),
+                g: Math.round(42 + 80 * ease - postPauseShift * 20),
+                b: Math.round(100 + 155 * ease - postPauseShift * 30)
+            };
+            glowIntensity = 0.4 + 0.1 * ease;
+            guideOpacity *= (1 - ease);
+            centerGlow *= (1 - ease);
+            mirrorOpacity = Math.max(0, 1 - progress * 2);
+
+            if (progress >= 1) {
+                pauseState = PauseState.RUNNING;
+                phaseLabel.textContent = 'running';
+                phaseLabel.style.color = 'rgba(255, 255, 255, 0.2)';
+                mirrorText.style.color = 'rgba(255, 255, 255, 0)';
+                mirrorSub.style.color = 'rgba(255, 255, 255, 0)';
+                instructionEl.style.opacity = '1';
+            }
+        }
+
+        function drawExiting(x, y) {
+            drawGlow(x, y, circleRadius, glowIntensity);
+            drawCircle(x, y, circleRadius, circleColor);
+
+            // Fading guide ring
+            if (guideOpacity > 0.01) {
+                ctx.beginPath();
+                ctx.arc(x, y, guideRadius, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(200, 160, 255, ${guideOpacity * 0.2})`;
+                ctx.lineWidth = 0.5;
+                ctx.stroke();
+            }
+
+            // Fading mirror text
+            mirrorText.style.color = `rgba(255, 255, 255, ${mirrorOpacity * 0.75})`;
+            mirrorSub.style.color = `rgba(255, 255, 255, ${mirrorOpacity * 0.2})`;
+        }
+
+        // === Drawing Helpers ===
+        function drawGlow(x, y, radius, intensity) {
+            if (intensity < 0.01) return;
+            const glowR = radius * (1.5 + intensity);
+            const grad = ctx.createRadialGradient(x, y, radius * 0.3, x, y, glowR);
+            grad.addColorStop(0, `rgba(${circleColor.r}, ${circleColor.g}, ${circleColor.b}, ${intensity * 0.2})`);
+            grad.addColorStop(0.5, `rgba(${circleColor.r}, ${circleColor.g}, ${circleColor.b}, ${intensity * 0.06})`);
+            grad.addColorStop(1, `rgba(${circleColor.r}, ${circleColor.g}, ${circleColor.b}, 0)`);
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(x, y, glowR, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function drawCircle(x, y, radius, color) {
+            const grad = ctx.createRadialGradient(
+                x - radius * 0.3, y - radius * 0.3, 0,
+                x, y, Math.max(radius, 1)
+            );
+            const lr = Math.min(color.r + 30, 255);
+            const lg = Math.min(color.g + 30, 255);
+            const lb = Math.min(color.b + 30, 255);
+            grad.addColorStop(0, `rgb(${lr}, ${lg}, ${lb})`);
+            grad.addColorStop(1, `rgb(${color.r}, ${color.g}, ${color.b})`);
+
+            ctx.beginPath();
+            ctx.arc(x, y, Math.max(radius, 1), 0, Math.PI * 2);
+            ctx.fillStyle = grad;
+            ctx.fill();
+
+            // Edge highlight
+            ctx.strokeStyle = `rgba(${Math.min(color.r + 60, 255)}, ${Math.min(color.g + 60, 255)}, ${Math.min(color.b + 60, 255)}, 0.2)`;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+        }
+
+        // === Easing ===
+        function easeInOutCubic(t) {
+            return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        }
+        function easeOutCubic(t) {
+            return 1 - Math.pow(1 - t, 3);
+        }
+
+        // === Start ===
+        render();
+
+        // Hide instruction after 8s
+        setTimeout(() => {
+            if (pauseState === PauseState.RUNNING) {
+                instructionEl.style.opacity = '0.25';
+            }
+        }, 8000);
+    })();
+    </script>
+</body>
+</html>

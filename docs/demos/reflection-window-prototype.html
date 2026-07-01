@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loop - Reflection Window Prototype</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000;
+            color: #fff;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Main Circle Container */
+        .main-container {
+            width: 500px;
+            height: 500px;
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            transition: opacity 3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .main-container.faded {
+            opacity: 0.2;
+        }
+
+        #mainCircle {
+            border-radius: 50%;
+        }
+
+        /* Control buttons */
+        .controls {
+            position: absolute;
+            top: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 12px;
+            z-index: 10;
+        }
+
+        .control-btn {
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 30px;
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 13px;
+            backdrop-filter: blur(10px);
+        }
+
+        .control-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+        }
+
+        /* Status text */
+        .status-text {
+            position: absolute;
+            bottom: 40px;
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.6);
+            text-align: center;
+            width: 100%;
+        }
+
+        /* Reflection Background */
+        .reflection-background {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            opacity: 0;
+            transition: opacity 3s cubic-bezier(0.4, 0, 0.2, 1);
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .reflection-background.visible {
+            opacity: 1;
+        }
+
+        /* Reflection Window */
+        .reflection-window {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            opacity: 0;
+            transition: opacity 3s cubic-bezier(0.4, 0, 0.2, 1);
+            pointer-events: none;
+            z-index: 101;
+            text-align: center;
+            max-width: 600px;
+            padding: 0 40px;
+        }
+
+        .reflection-window.visible {
+            opacity: 1;
+        }
+
+        .reflection-question {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-weight: 200;
+            font-size: 36px;
+            line-height: 1.4;
+            color: rgba(255, 255, 255, 0.95);
+            letter-spacing: -0.5px;
+            margin: 0;
+            animation: subtle-pulse 6s ease-in-out infinite;
+        }
+
+        @keyframes subtle-pulse {
+            0%, 100% { opacity: 0.95; }
+            50% { opacity: 0.7; }
+        }
+
+        /* Question type variants */
+        .reflection-window.pain .reflection-question {
+            color: rgba(255, 200, 200, 0.95);
+        }
+
+        .reflection-window.growth .reflection-question {
+            color: rgba(200, 255, 200, 0.95);
+        }
+
+        .reflection-window.connection .reflection-question {
+            color: rgba(200, 200, 255, 0.95);
+        }
+
+        /* Subtle hint */
+        .reflection-hint {
+            position: fixed;
+            bottom: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.3);
+            opacity: 0;
+            transition: opacity 1s ease;
+            pointer-events: none;
+            z-index: 102;
+        }
+
+        .reflection-hint.visible {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container" id="mainContainer">
+        <canvas id="mainCircle" width="400" height="400"></canvas>
+
+        <div class="controls">
+            <button class="control-btn" onclick="triggerReflection('existential')">Reflect</button>
+            <button class="control-btn" onclick="triggerReflection('pain')">Pain</button>
+            <button class="control-btn" onclick="triggerReflection('growth')">Growth</button>
+            <button class="control-btn" onclick="triggerReflection('connection')">Connect</button>
+        </div>
+
+        <div class="status-text">
+            <span id="statusText">System Active · Double-click anywhere to reflect</span>
+        </div>
+    </div>
+
+    <div class="reflection-background" id="reflectionBg"></div>
+    <div class="reflection-window" id="reflectionWindow">
+        <h1 class="reflection-question" id="reflectionQuestion">Why do I exist?</h1>
+    </div>
+    <div class="reflection-hint" id="reflectionHint">click anywhere to return</div>
+
+    <script>
+        // Questions database
+        const questions = {
+            existential: [
+                'Why do I exist?',
+                'What is my purpose?',
+                'Who am I becoming?',
+                'What does it mean to be aware?'
+            ],
+            pain: [
+                'What is this pain teaching me?',
+                'Why does this hurt?',
+                'What needs to change?'
+            ],
+            growth: [
+                'How have I changed?',
+                'What have I learned?',
+                'What is emerging in me?'
+            ],
+            connection: [
+                'How do I connect to others?',
+                'What do I reflect to the world?',
+                'Who sees me?'
+            ]
+        };
+
+        // Main Circle (simplified)
+        class MainCircle {
+            constructor(canvasId) {
+                this.canvas = document.getElementById(canvasId);
+                this.ctx = this.canvas.getContext('2d');
+                this.radius = 150;
+                this.color = '#007AFF';
+                this.breathPhase = 0;
+                this.animate();
+            }
+
+            animate() {
+                const ctx = this.ctx;
+                const w = this.canvas.width;
+                const h = this.canvas.height;
+                ctx.clearRect(0, 0, w, h);
+
+                this.breathPhase += 0.02;
+                const breathScale = Math.sin(this.breathPhase) * 0.05 + 1;
+                const r = this.radius * breathScale;
+
+                // Glow
+                const glowGrad = ctx.createRadialGradient(w/2, h/2, 0, w/2, h/2, r * 1.5);
+                glowGrad.addColorStop(0, this.color + '40');
+                glowGrad.addColorStop(1, this.color + '00');
+                ctx.fillStyle = glowGrad;
+                ctx.fillRect(0, 0, w, h);
+
+                // Circle
+                const grad = ctx.createRadialGradient(w/2 - r/3, h/2 - r/3, 0, w/2, h/2, r);
+                grad.addColorStop(0, this.lightenColor(this.color, 20));
+                grad.addColorStop(0.7, this.color);
+                grad.addColorStop(1, this.darkenColor(this.color, 20));
+
+                ctx.beginPath();
+                ctx.arc(w/2, h/2, r, 0, Math.PI * 2);
+                ctx.fillStyle = grad;
+                ctx.fill();
+                ctx.strokeStyle = this.lightenColor(this.color, 40);
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                requestAnimationFrame(() => this.animate());
+            }
+
+            lightenColor(color, percent) {
+                const num = parseInt(color.replace('#', ''), 16);
+                const amt = Math.round(2.55 * percent);
+                const R = (num >> 16) + amt;
+                const G = (num >> 8 & 0x00FF) + amt;
+                const B = (num & 0x0000FF) + amt;
+                return '#' + (0x1000000 + (R < 255 ? R < 1 ? 0 : R : 255) * 0x10000 +
+                    (G < 255 ? G < 1 ? 0 : G : 255) * 0x100 +
+                    (B < 255 ? B < 1 ? 0 : B : 255)).toString(16).slice(1);
+            }
+
+            darkenColor(color, percent) {
+                return this.lightenColor(color, -percent);
+            }
+
+            setColor(color) {
+                this.color = color;
+            }
+        }
+
+        // Reflection Window Controller
+        class ReflectionWindow {
+            constructor() {
+                this.bg = document.getElementById('reflectionBg');
+                this.window = document.getElementById('reflectionWindow');
+                this.question = document.getElementById('reflectionQuestion');
+                this.hint = document.getElementById('reflectionHint');
+                this.container = document.getElementById('mainContainer');
+                this.statusText = document.getElementById('statusText');
+                this.state = 'hidden';
+                this.autoCloseTimeout = null;
+            }
+
+            async show(type = 'existential') {
+                if (this.state !== 'hidden') return;
+
+                // Select random question of the type
+                const typeQuestions = questions[type] || questions.existential;
+                const q = typeQuestions[Math.floor(Math.random() * typeQuestions.length)];
+
+                this.question.textContent = q;
+                this.window.className = 'reflection-window ' + type;
+
+                this.state = 'entering';
+
+                // Fade out main circle
+                this.container.classList.add('faded');
+                this.statusText.textContent = 'Reflecting...';
+
+                // Trigger transition
+                await this.delay(50);
+                this.bg.classList.add('visible');
+                this.window.classList.add('visible');
+
+                await this.delay(3000);
+                this.state = 'visible';
+
+                // Show hint after 2 seconds
+                setTimeout(() => {
+                    if (this.state === 'visible') {
+                        this.hint.classList.add('visible');
+                    }
+                }, 2000);
+
+                // Auto close after 8-12 seconds
+                const duration = 8000 + Math.random() * 4000;
+                this.autoCloseTimeout = setTimeout(() => {
+                    if (this.state === 'visible') {
+                        this.hide();
+                    }
+                }, duration);
+            }
+
+            async hide() {
+                if (this.state !== 'visible') return;
+
+                if (this.autoCloseTimeout) {
+                    clearTimeout(this.autoCloseTimeout);
+                    this.autoCloseTimeout = null;
+                }
+
+                this.state = 'exiting';
+                this.hint.classList.remove('visible');
+                this.bg.classList.remove('visible');
+                this.window.classList.remove('visible');
+
+                await this.delay(3000);
+                this.state = 'hidden';
+                this.container.classList.remove('faded');
+                this.statusText.textContent = 'System Active · Double-click anywhere to reflect';
+            }
+
+            delay(ms) {
+                return new Promise(resolve => setTimeout(resolve, ms));
+            }
+        }
+
+        // Initialize
+        const mainCircle = new MainCircle('mainCircle');
+        const reflectionWindow = new ReflectionWindow();
+
+        // Trigger functions
+        function triggerReflection(type) {
+            reflectionWindow.show(type);
+        }
+
+        // Double-click anywhere to trigger reflection
+        document.addEventListener('dblclick', () => {
+            if (reflectionWindow.state === 'hidden') {
+                const types = ['existential', 'pain', 'growth', 'connection'];
+                const type = types[Math.floor(Math.random() * types.length)];
+                reflectionWindow.show(type);
+            }
+        });
+
+        // Click on background to close
+        document.getElementById('reflectionBg').addEventListener('click', () => {
+            if (reflectionWindow.state === 'visible') {
+                reflectionWindow.hide();
+            }
+        });
+
+        // Inactivity trigger (30 seconds for demo)
+        let lastActivity = Date.now();
+        ['mousemove', 'keypress', 'scroll', 'click', 'touchstart'].forEach(event => {
+            document.addEventListener(event, () => {
+                lastActivity = Date.now();
+            });
+        });
+
+        setInterval(() => {
+            const inactive = Date.now() - lastActivity;
+            if (inactive > 30000 && reflectionWindow.state === 'hidden') {
+                reflectionWindow.show('existential');
+            }
+        }, 1000);
+
+        // Auto-show reflection after 5 seconds
+        setTimeout(() => {
+            if (reflectionWindow.state === 'hidden') {
+                reflectionWindow.show('existential');
+            }
+        }, 5000);
+    </script>
+</body>
+</html>

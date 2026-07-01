@@ -1,0 +1,41 @@
+# Loop Project Alert Rules
+# Task 5.1.3 — Monitoring & Logging
+
+groups:
+  - name: loop-alerts
+    rules:
+      - alert: LoopServiceDown
+        expr: up{job="loop-app"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Loop app is down"
+          description: "Health check has failed for more than 2 minutes."
+
+      - alert: HighConsciousnessLatency
+        expr: rate(http_request_duration_seconds_sum{job="loop-app"}[5m]) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Loop API latency elevated"
+          description: "Average request duration exceeds 500ms over 5 minutes."
+
+      - alert: PainLevelCritical
+        expr: loop_pain_level > 0.7
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Team pain level is critical"
+          description: "Aggregate pain intensity has been above 0.7 for 10 minutes."
+
+      - alert: ReverieNotTriggering
+        expr: rate(loop_reverie_triggers_total[1h]) == 0
+        for: 4h
+        labels:
+          severity: info
+        annotations:
+          summary: "No reverie triggers in 4 hours"
+          description: "The reverie system has been dormant. Team may need attention."

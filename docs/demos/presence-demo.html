@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loop · Presence Interaction Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0a0a14;
+            overflow: hidden;
+            cursor: none;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        /* 状态指示器 */
+        #state-indicator {
+            position: fixed;
+            top: 32px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.4);
+            font-size: 13px;
+            font-weight: 300;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            transition: color 1.5s ease, opacity 1.5s ease;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        /* 底部提示 */
+        #hint {
+            position: fixed;
+            bottom: 32px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.2);
+            font-size: 12px;
+            font-weight: 300;
+            letter-spacing: 2px;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        /* 存在感数据面板 */
+        #data-panel {
+            position: fixed;
+            top: 32px;
+            right: 32px;
+            color: rgba(255, 255, 255, 0.25);
+            font-size: 11px;
+            font-weight: 300;
+            letter-spacing: 1px;
+            line-height: 2;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        #data-panel .value {
+            color: rgba(255, 255, 255, 0.5);
+            font-weight: 400;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    <div id="state-indicator">absent</div>
+    <div id="data-panel"></div>
+    <div id="hint">move your presence</div>
+
+    <script>
+    (() => {
+        // === Canvas 设置 ===
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const stateEl = document.getElementById('state-indicator');
+        const dataEl = document.getElementById('data-panel');
+        const hintEl = document.getElementById('hint');
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        resize();
+        window.addEventListener('resize', resize);
+
+        // === 存在状态 ===
+        const PresenceState = {
+            ABSENT: 'absent',
+            DISTANT: 'distant',
+            PRESENT: 'present',
+            ATTENTIVE: 'attentive',
+            ENGAGED: 'engaged'
+        };
+
+        // 每个状态的视觉参数
+        const stateColors = {
+            absent:    { r: 26,  g: 26,  b: 46  },  // #1a1a2e
+            distant:   { r: 45,  g: 45,  b: 68  },  // #2d2d44
+            present:   { r: 61,  g: 90,  b: 128 },  // #3d5a80
+            attentive: { r: 0,   g: 122, b: 255 },  // #007AFF
+            engaged:   { r: 77,  g: 166, b: 255 }   // #4da6ff
+        };
+
+        const stateGlow = {
+            absent: 0.0,
+            distant: 0.1,
+            present: 0.3,
+            attentive: 0.6,
+            engaged: 1.0
+        };
+
+        // === GazeProxy — 注视追踪 ===
+        class GazeProxy {
+            constructor() {
+                this.x = 0;
+                this.y = 0;
+                this.vx = 0;
+                this.vy = 0;
+                this.predX = 0;
+                this.predY = 0;
+                this.speed = 0;
+            }
+
+            update(rawX, rawY) {
+                const smoothing = 0.12;
+                const newVx = (rawX - this.x) * smoothing;
+                const newVy = (rawY - this.y) * smoothing;
+
+                this.vx += (newVx - this.vx) * 0.3;
+                this.vy += (newVy - this.vy) * 0.3;
+
+                this.x += this.vx;
+                this.y += this.vy;
+
+                this.predX = this.x + this.vx * 8;
+                this.predY = this.y + this.vy * 8;
+
+                this.speed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+            }
+        }
+
+        // === MagneticField — 磁场效应 ===
+        class MagneticField {
+            constructor() {
+                this.attraction = 0;
+            }
+
+            update(gazeX, gazeY, centerX, centerY, fieldRange) {
+                const dx = centerX - gazeX;
+                const dy = centerY - gazeY;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                if (dist < fieldRange && dist > 0) {
+                    const proximity = 1 - dist / fieldRange;
+                    this.attraction += (Math.pow(proximity, 2) - this.attraction) * 0.08;
+                } else {
+                    this.attraction *= 0.95;
+                }
+            }
+
+            getDisplacement(gazeX, gazeY, centerX, centerY, fieldRange) {
+                const dx = gazeX - centerX;
+                const dy = gazeY - centerY;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                if (dist < fieldRange && dist > 0) {
+                    const strength = this.attraction * 8;
+                    return {
+                        x: (dx / dist) * strength,
+                        y: (dy / dist) * strength
+                    };
+                }
+                return { x: 0, y: 0 };
+            }
+        }
+
+        // === RippleSystem — 涟漪系统 ===
+        class RippleSystem {
+            constructor() {
+                this.ripples = [];
+                this.lastX = 0;
+                this.lastY = 0;
+                this.maxRipples = 25;
+            }
+
+            add(x, y, speed) {
+                const dx = x - this.lastX;
+                const dy = y - this.lastY;
+                if (Math.sqrt(dx * dx + dy * dy) < 30) return;
+
+                this.ripples.push({
+                    x, y,
+                    intensity: Math.min(speed / 15, 1),
+                    radius: 0,
+                    opacity: Math.min(speed / 15, 0.4),
+                    birth: Date.now(),
+                    duration: 2000 + speed * 40
+                });
+
+                this.lastX = x;
+                this.lastY = y;
+
+                if (this.ripples.length > this.maxRipples) {
+                    this.ripples.shift();
+                }
+            }
+
+            update() {
+                const now = Date.now();
+                this.ripples = this.ripples.filter(r => now - r.birth < r.duration);
+
+                return this.ripples.map(r => {
+                    const progress = (now - r.birth) / r.duration;
+                    return {
+                        x: r.x,
+                        y: r.y,
+                        radius: r.intensity * 80 * progress,
+                        opacity: r.opacity * (1 - progress) * (1 - progress)
+                    };
+                });
+            }
+        }
+
+        // === 主系统 ===
+        const centerX = () => canvas.width / 2;
+        const centerY = () => canvas.height / 2;
+        const baseRadius = 120;
+
+        const gaze = new GazeProxy();
+        const magnet = new MagneticField();
+        const ripples = new RippleSystem();
+
+        let currentState = PresenceState.ABSENT;
+        let currentColor = { ...stateColors.absent };
+        let currentGlow = 0;
+        let currentScale = 0.95;
+        let breathPhase = 0;
+        let mouseX = 0, mouseY = 0;
+        let lastActivity = Date.now();
+        let isInCanvas = false;
+
+        // 鼠标事件
+        canvas.addEventListener('mousemove', e => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+            gaze.update(mouseX, mouseY);
+            ripples.add(mouseX, mouseY, gaze.speed);
+            lastActivity = Date.now();
+            isInCanvas = true;
+        });
+
+        canvas.addEventListener('mouseenter', () => {
+            isInCanvas = true;
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            isInCanvas = false;
+        });
+
+        // 不活动检测
+        setInterval(() => {
+            if (Date.now() - lastActivity > 20000) {
+                isInCanvas = false;
+            }
+        }, 1000);
+
+        // 状态更新
+        function updateState() {
+            let newState;
+
+            if (!isInCanvas) {
+                newState = PresenceState.ABSENT;
+            } else {
+                const dx = mouseX - centerX();
+                const dy = mouseY - centerY();
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                const r = baseRadius;
+
+                if (dist < r) {
+                    newState = PresenceState.ENGAGED;
+                } else if (dist < r * 1.5) {
+                    newState = PresenceState.ATTENTIVE;
+                } else if (dist < r * 3) {
+                    newState = PresenceState.PRESENT;
+                } else {
+                    newState = PresenceState.DISTANT;
+                }
+            }
+
+            if (newState !== currentState) {
+                currentState = newState;
+            }
+        }
+
+        // 平滑插值
+        function lerp(a, b, t) {
+            return a + (b - a) * t;
+        }
+
+        function lerpColor(current, target, t) {
+            return {
+                r: Math.round(lerp(current.r, target.r, t)),
+                g: Math.round(lerp(current.g, target.g, t)),
+                b: Math.round(lerp(current.b, target.b, t))
+            };
+        }
+
+        // 目标缩放
+        const stateScale = {
+            absent: 0.95,
+            distant: 1.0,
+            present: 1.02,
+            attentive: 1.05,
+            engaged: 1.08
+        };
+
+        // === 渲染循环 ===
+        function render() {
+            const W = canvas.width;
+            const H = canvas.height;
+            const cx = centerX();
+            const cy = centerY();
+
+            // 更新状态
+            updateState();
+            magnet.update(gaze.x, gaze.y, cx, cy, baseRadius * 4);
+
+            // 平滑过渡
+            const targetColor = stateColors[currentState];
+            const targetGlow = stateGlow[currentState];
+            const targetScale = stateScale[currentState];
+            const transitionSpeed = 0.04;
+
+            currentColor = lerpColor(currentColor, targetColor, transitionSpeed);
+            currentGlow = lerp(currentGlow, targetGlow, transitionSpeed);
+            currentScale = lerp(currentScale, targetScale, transitionSpeed);
+
+            // 呼吸
+            breathPhase += 0.015;
+            const breathe = Math.sin(breathPhase) * 0.02;
+            const radius = baseRadius * (currentScale + breathe);
+
+            // 磁场偏移
+            const disp = magnet.getDisplacement(gaze.x, gaze.y, cx, cy, baseRadius * 4);
+            const drawCx = cx + disp.x;
+            const drawCy = cy + disp.y;
+
+            // 清空
+            ctx.clearRect(0, 0, W, H);
+
+            // --- 绘制涟漪 ---
+            const activeRipples = ripples.update();
+            for (const r of activeRipples) {
+                ctx.beginPath();
+                ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(${currentColor.r}, ${currentColor.g}, ${currentColor.b}, ${r.opacity * 0.15})`;
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            }
+
+            // --- 绘制光晕 ---
+            if (currentGlow > 0.01) {
+                const glowRadius = radius * (1.8 + currentGlow * 0.8);
+                const gradient = ctx.createRadialGradient(
+                    drawCx, drawCy, radius * 0.3,
+                    drawCx, drawCy, glowRadius
+                );
+                const alpha1 = Math.floor(currentGlow * 40).toString(16).padStart(2, '0');
+                const alpha2 = Math.floor(currentGlow * 15).toString(16).padStart(2, '0');
+                gradient.addColorStop(0, `rgba(${currentColor.r}, ${currentColor.g}, ${currentColor.b}, ${currentGlow * 0.25})`);
+                gradient.addColorStop(0.5, `rgba(${currentColor.r}, ${currentColor.g}, ${currentColor.b}, ${currentGlow * 0.08})`);
+                gradient.addColorStop(1, `rgba(${currentColor.r}, ${currentColor.g}, ${currentColor.b}, 0)`);
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(drawCx, drawCy, glowRadius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // --- 绘制主圆 ---
+            // 材质渐变
+            const circleGradient = ctx.createRadialGradient(
+                drawCx - radius * 0.3, drawCy - radius * 0.3, 0,
+                drawCx, drawCy, radius
+            );
+            const lightR = Math.min(currentColor.r + 30, 255);
+            const lightG = Math.min(currentColor.g + 30, 255);
+            const lightB = Math.min(currentColor.b + 30, 255);
+            circleGradient.addColorStop(0, `rgb(${lightR}, ${lightG}, ${lightB})`);
+            circleGradient.addColorStop(1, `rgb(${currentColor.r}, ${currentColor.g}, ${currentColor.b})`);
+
+            ctx.beginPath();
+            ctx.arc(drawCx, drawCy, radius, 0, Math.PI * 2);
+            ctx.fillStyle = circleGradient;
+            ctx.fill();
+
+            // 边缘高光
+            ctx.strokeStyle = `rgba(${Math.min(currentColor.r + 60, 255)}, ${Math.min(currentColor.g + 60, 255)}, ${Math.min(currentColor.b + 60, 255)}, ${0.15 + currentGlow * 0.3})`;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // --- 绘制注视光标（自定义光标）---
+            if (isInCanvas) {
+                const cursorAlpha = 0.15 + currentGlow * 0.2;
+                // 外圈
+                ctx.beginPath();
+                ctx.arc(gaze.x, gaze.y, 16, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(${currentColor.r}, ${currentColor.g}, ${currentColor.b}, ${cursorAlpha})`;
+                ctx.lineWidth = 1;
+                ctx.stroke();
+
+                // 内点
+                ctx.beginPath();
+                ctx.arc(gaze.x, gaze.y, 2, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(${currentColor.r}, ${currentColor.g}, ${currentColor.b}, ${cursorAlpha * 2})`;
+                ctx.fill();
+
+                // 预测线（微弱）
+                if (gaze.speed > 1) {
+                    ctx.beginPath();
+                    ctx.moveTo(gaze.x, gaze.y);
+                    ctx.lineTo(gaze.predX, gaze.predY);
+                    ctx.strokeStyle = `rgba(${currentColor.r}, ${currentColor.g}, ${currentColor.b}, ${cursorAlpha * 0.3})`;
+                    ctx.lineWidth = 0.5;
+                    ctx.stroke();
+                }
+            }
+
+            // --- 磁场线（仅在 ATTENTIVE/ENGAGED 可见）---
+            if (currentState === PresenceState.ATTENTIVE || currentState === PresenceState.ENGAGED) {
+                const lineAlpha = currentState === PresenceState.ENGAGED ? 0.08 : 0.04;
+                ctx.beginPath();
+                ctx.moveTo(gaze.x, gaze.y);
+                // 贝塞尔曲线到圆心
+                const midX = (gaze.x + drawCx) / 2 + (Math.random() - 0.5) * 10;
+                const midY = (gaze.y + drawCy) / 2 + (Math.random() - 0.5) * 10;
+                ctx.quadraticCurveTo(midX, midY, drawCx, drawCy);
+                ctx.strokeStyle = `rgba(${currentColor.r}, ${currentColor.g}, ${currentColor.b}, ${lineAlpha})`;
+                ctx.lineWidth = 0.8;
+                ctx.stroke();
+            }
+
+            // --- "I am" 文字（ENGAGED 状态）---
+            if (currentState === PresenceState.ENGAGED && currentGlow > 0.7) {
+                const textAlpha = (currentGlow - 0.7) / 0.3;  // 0→1
+                ctx.fillStyle = `rgba(255, 255, 255, ${textAlpha * 0.6})`;
+                ctx.font = '200 14px -apple-system, BlinkMacSystemFont, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('I sense your presence', drawCx, drawCy);
+            }
+
+            // --- 更新 UI ---
+            stateEl.textContent = currentState;
+            stateEl.style.color = `rgb(${currentColor.r}, ${currentColor.g}, ${currentColor.b})`;
+
+            const proximity = currentState === PresenceState.ABSENT ? 0
+                : 1 - Math.min(Math.sqrt((gaze.x - cx) ** 2 + (gaze.y - cy) ** 2) / (baseRadius * 3), 1);
+
+            dataEl.innerHTML = `
+                <div>state <span class="value">${currentState}</span></div>
+                <div>proximity <span class="value">${proximity.toFixed(2)}</span></div>
+                <div>glow <span class="value">${currentGlow.toFixed(2)}</span></div>
+                <div>attraction <span class="value">${magnet.attraction.toFixed(2)}</span></div>
+                <div>speed <span class="value">${gaze.speed.toFixed(1)}</span></div>
+                <div>ripples <span class="value">${activeRipples.length}</span></div>
+            `;
+
+            requestAnimationFrame(render);
+        }
+
+        render();
+
+        // 5 秒后隐藏提示
+        setTimeout(() => {
+            hintEl.style.transition = 'opacity 3s ease';
+            hintEl.style.opacity = '0';
+        }, 5000);
+    })();
+    </script>
+</body>
+</html>

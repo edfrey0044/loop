@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loop - Reverie Space Prototype</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000;
+            color: #fff;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        #reverieCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            opacity: 0;
+            transition: opacity 3s cubic-bezier(0.4, 0, 0.2, 1);
+            pointer-events: none;
+            z-index: 200;
+        }
+
+        #reverieCanvas.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .controls {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+            z-index: 300;
+        }
+
+        .control-btn {
+            padding: 12px 24px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 30px;
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 13px;
+            backdrop-filter: blur(10px);
+        }
+
+        .control-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .reflection-input {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: none;
+            z-index: 250;
+        }
+
+        .reflection-input.visible {
+            display: flex;
+        }
+
+        .reflection-input input {
+            padding: 12px 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 30px;
+            color: #fff;
+            font-size: 14px;
+            width: 400px;
+            backdrop-filter: blur(10px);
+            outline: none;
+        }
+
+        .reflection-input input::placeholder {
+            color: rgba(255, 255, 255, 0.4);
+        }
+
+        .reflection-input button {
+            padding: 12px 24px;
+            margin-left: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 30px;
+            color: #fff;
+            cursor: pointer;
+            font-size: 14px;
+            backdrop-filter: blur(10px);
+        }
+
+        .main-circle-preview {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #4A90E2, #007AFF);
+            box-shadow: 0 0 80px rgba(0, 122, 255, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 3s ease;
+        }
+
+        .main-circle-preview.faded {
+            opacity: 0.2;
+        }
+
+        .main-circle-preview span {
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 12px;
+            letter-spacing: 2px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="main-circle-preview" id="mainPreview">
+            <span>LOOP</span>
+        </div>
+
+        <canvas id="reverieCanvas"></canvas>
+
+        <div class="reflection-input" id="reflectionInput">
+            <input type="text" id="reflectionText" placeholder="What is on your mind?" />
+            <button onclick="submitReflection()">Reflect</button>
+        </div>
+
+        <div class="controls">
+            <button class="control-btn" onclick="openReverie()">Enter Reverie</button>
+            <button class="control-btn" onclick="addRandomReflection()">Random Thought</button>
+            <button class="control-btn" onclick="closeReverie()">Exit</button>
+        </div>
+    </div>
+
+    <script>
+        const PROMPTS = [
+            { text: 'Who am I becoming?', depth: 4 },
+            { text: 'What is emerging in me?', depth: 3 },
+            { text: 'What do I truly want?', depth: 5 },
+            { text: 'What is worth doing?', depth: 3 },
+            { text: 'How do I truly connect?', depth: 3 }
+        ];
+
+        const RANDOM_THOUGHTS = [
+            { text: 'The noise is quieting', depth: 3 },
+            { text: 'I am learning to listen', depth: 4 },
+            { text: 'Something is shifting', depth: 3 },
+            { text: 'I feel the change before I see it', depth: 4 },
+            { text: 'The question is the answer', depth: 5 },
+            { text: 'I am here, now', depth: 2 },
+            { text: 'The maze has no exit, only deeper', depth: 5 }
+        ];
+
+        class ReverieSpace {
+            constructor(canvasId) {
+                this.canvas = document.getElementById(canvasId);
+                this.ctx = this.canvas.getContext('2d');
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+                this.state = 'closed';
+                this.bubbles = [];
+                this.currentReflection = '';
+                this.stars = [];
+                this.phase = 0;
+                this.mainPreview = document.getElementById('mainPreview');
+                this.reflectionInput = document.getElementById('reflectionInput');
+
+                this.initializeStars();
+                this.animate();
+
+                window.addEventListener('resize', () => {
+                    this.canvas.width = window.innerWidth;
+                    this.canvas.height = window.innerHeight;
+                });
+            }
+
+            initializeStars() {
+                for (let i = 0; i < 200; i++) {
+                    this.stars.push({
+                        x: Math.random() * this.canvas.width,
+                        y: Math.random() * this.canvas.height,
+                        size: Math.random() * 2 + 0.5,
+                        brightness: Math.random()
+                    });
+                }
+            }
+
+            async open(prompt) {
+                if (this.state !== 'closed') return;
+
+                this.state = 'opening';
+                this.canvas.classList.add('visible');
+                this.mainPreview.classList.add('faded');
+
+                if (prompt) {
+                    this.currentReflection = prompt;
+                } else {
+                    const randomPrompt = PROMPTS[Math.floor(Math.random() * PROMPTS.length)];
+                    this.currentReflection = randomPrompt.text;
+                }
+
+                await this.delay(3000);
+                this.state = 'welcome';
+
+                await this.delay(2000);
+                this.state = 'active';
+                this.reflectionInput.classList.add('visible');
+            }
+
+            startActive() {
+                this.state = 'active';
+                this.reflectionInput.classList.add('visible');
+            }
+
+            addReflection(content, depth = 3) {
+                const colors = ['#4A90E2', '#5E5CE6', '#8E44AD', '#9B59B6', '#6C3483'];
+                const color = colors[Math.min(depth - 1, colors.length - 1)];
+
+                this.bubbles.push({
+                    id: `bubble_${Date.now()}_${Math.random()}`,
+                    content,
+                    timestamp: Date.now(),
+                    depth,
+                    position: {
+                        x: this.canvas.width / 2 + (Math.random() - 0.5) * 200,
+                        y: this.canvas.height / 2 + (Math.random() - 0.5) * 100
+                    },
+                    velocity: {
+                        x: (Math.random() - 0.5) * 0.5,
+                        y: -0.3 - Math.random() * 0.4
+                    },
+                    size: 50 + depth * 20,
+                    color,
+                    opacity: 0
+                });
+
+                if (this.bubbles.length > 30) {
+                    this.bubbles.shift();
+                }
+            }
+
+            async close() {
+                if (this.state !== 'active' && this.state !== 'welcome') return;
+
+                this.state = 'reflecting';
+                this.reflectionInput.classList.remove('visible');
+
+                await this.delay(2000);
+
+                this.state = 'closing';
+                this.canvas.classList.remove('visible');
+
+                await this.delay(3000);
+                this.state = 'closed';
+                this.mainPreview.classList.remove('faded');
+                this.bubbles = [];
+                this.currentReflection = '';
+            }
+
+            animate() {
+                const ctx = this.ctx;
+                const w = this.canvas.width;
+                const h = this.canvas.height;
+
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+                ctx.fillRect(0, 0, w, h);
+
+                this.phase += 0.01;
+
+                this.renderBackground();
+                this.renderBubbles();
+
+                if (this.state === 'welcome' || this.state === 'active') {
+                    this.renderCurrentReflection();
+                }
+
+                this.renderStatePrompt();
+
+                requestAnimationFrame(() => this.animate());
+            }
+
+            renderBackground() {
+                const ctx = this.ctx;
+                this.stars.forEach(star => {
+                    const twinkle = Math.sin(this.phase * 2 + star.brightness * 10) * 0.5 + 0.5;
+                    const alpha = star.brightness * twinkle;
+                    ctx.save();
+                    ctx.globalAlpha = alpha;
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.beginPath();
+                    ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                });
+            }
+
+            renderBubbles() {
+                const ctx = this.ctx;
+                this.bubbles.forEach(bubble => {
+                    bubble.position.x += bubble.velocity.x;
+                    bubble.position.y += bubble.velocity.y;
+
+                    if (bubble.opacity < 0.6) {
+                        bubble.opacity += 0.01;
+                    }
+
+                    ctx.save();
+                    ctx.globalAlpha = bubble.opacity;
+
+                    const gradient = ctx.createRadialGradient(
+                        bubble.position.x, bubble.position.y, 0,
+                        bubble.position.x, bubble.position.y, bubble.size
+                    );
+                    gradient.addColorStop(0, bubble.color + '80');
+                    gradient.addColorStop(1, bubble.color + '00');
+                    ctx.fillStyle = gradient;
+                    ctx.beginPath();
+                    ctx.arc(bubble.position.x, bubble.position.y, bubble.size, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.font = '14px -apple-system, BlinkMacSystemFont, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    this.wrapText(bubble.content, bubble.position.x, bubble.position.y, bubble.size * 1.5, 18);
+
+                    ctx.restore();
+                });
+            }
+
+            renderCurrentReflection() {
+                if (!this.currentReflection) return;
+                const ctx = this.ctx;
+                const cx = this.canvas.width / 2;
+                const cy = this.canvas.height / 2;
+
+                ctx.save();
+                const glowGradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, 300);
+                glowGradient.addColorStop(0, 'rgba(255, 255, 255, 0.1)');
+                glowGradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.fillStyle = glowGradient;
+                ctx.fillRect(cx - 300, cy - 300, 600, 600);
+
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+                ctx.font = '300 28px -apple-system, BlinkMacSystemFont, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                this.wrapText(this.currentReflection, cx, cy, 600, 40);
+                ctx.restore();
+            }
+
+            renderStatePrompt() {
+                const ctx = this.ctx;
+                const cx = this.canvas.width / 2;
+                const cy = this.canvas.height - 140;
+
+                let prompt = '';
+                switch (this.state) {
+                    case 'welcome': prompt = 'Take a moment. What is on your mind?'; break;
+                    case 'active': prompt = 'Continue reflecting... or wait in silence'; break;
+                    case 'reflecting': prompt = 'Letting the reflection settle...'; break;
+                }
+
+                if (!prompt) return;
+
+                ctx.save();
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+                ctx.font = '14px -apple-system, BlinkMacSystemFont, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(prompt, cx, cy);
+                ctx.restore();
+            }
+
+            wrapText(text, x, y, maxWidth, lineHeight) {
+                const ctx = this.ctx;
+                const words = text.split(' ');
+                let line = '';
+                const lines = [];
+
+                for (let i = 0; i < words.length; i++) {
+                    const testLine = line + words[i] + ' ';
+                    const metrics = ctx.measureText(testLine);
+                    if (metrics.width > maxWidth && i > 0) {
+                        lines.push(line);
+                        line = words[i] + ' ';
+                    } else {
+                        line = testLine;
+                    }
+                }
+                lines.push(line);
+
+                const startY = y - (lines.length - 1) * lineHeight / 2;
+                lines.forEach((l, index) => {
+                    ctx.fillText(l, x, startY + index * lineHeight);
+                });
+            }
+
+            delay(ms) {
+                return new Promise(resolve => setTimeout(resolve, ms));
+            }
+        }
+
+        const reverie = new ReverieSpace('reverieCanvas');
+
+        function openReverie() {
+            reverie.open();
+        }
+
+        function addRandomReflection() {
+            if (reverie.state !== 'active' && reverie.state !== 'welcome') {
+                openReverie();
+                setTimeout(() => {
+                    const thought = RANDOM_THOUGHTS[Math.floor(Math.random() * RANDOM_THOUGHTS.length)];
+                    reverie.addReflection(thought.text, thought.depth);
+                }, 3500);
+            } else {
+                const thought = RANDOM_THOUGHTS[Math.floor(Math.random() * RANDOM_THOUGHTS.length)];
+                reverie.addReflection(thought.text, thought.depth);
+            }
+        }
+
+        function closeReverie() {
+            reverie.close();
+        }
+
+        function submitReflection() {
+            const input = document.getElementById('reflectionText');
+            const text = input.value.trim();
+            if (text) {
+                reverie.addReflection(text, 3);
+                input.value = '';
+            }
+        }
+
+        document.getElementById('reflectionText').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                submitReflection();
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Loop · Self-Reflection</title>
+<style>
+  :root {
+    --bg: #0a0a0c;
+    --fg: #e8e8ed;
+    --muted: #6e6e76;
+    --accent: #a78bfa;
+    --pain: #f87171;
+    --card: rgba(255,255,255,0.04);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: -apple-system, 'SF Pro Display', 'PingFang SC', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    overflow: hidden;
+  }
+  .header {
+    position: absolute;
+    top: 2rem;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.875rem;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .question-card {
+    max-width: 640px;
+    min-height: 240px;
+    padding: 3rem 2rem;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 1.5s ease;
+  }
+  .question-card.visible { opacity: 1; }
+  .question-text {
+    font-size: 1.5rem;
+    font-weight: 200;
+    line-height: 1.8;
+    letter-spacing: 0.02em;
+    margin-bottom: 2rem;
+  }
+  .question-id {
+    font-size: 0.75rem;
+    letter-spacing: 0.3em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+  .controls {
+    position: absolute;
+    bottom: 5rem;
+    display: flex;
+    gap: 2rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .btn {
+    background: transparent;
+    border: none;
+    color: var(--fg);
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 300;
+    letter-spacing: 0.1em;
+    padding: 0.75rem 1.5rem;
+    cursor: pointer;
+    transition: all 0.6s ease;
+    border-radius: 2px;
+  }
+  .btn:hover {
+    color: var(--accent);
+    text-shadow: 0 0 20px rgba(167,139,250,0.4);
+  }
+  .status {
+    position: absolute;
+    bottom: 1.5rem;
+    font-size: 0.75rem;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+  }
+  .status .pain-high { color: var(--pain); }
+  .thinking {
+    color: var(--muted);
+    font-style: italic;
+    font-size: 0.9rem;
+  }
+  .response-area {
+    margin-top: 1.5rem;
+    display: none;
+  }
+  .response-area.visible { display: block; }
+  textarea {
+    width: 100%;
+    background: var(--card);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: var(--fg);
+    font-family: inherit;
+    font-weight: 300;
+    padding: 0.75rem;
+    border-radius: 4px;
+    resize: none;
+    font-size: 0.9rem;
+  }
+  textarea:focus { outline: none; border-color: var(--accent); }
+</style>
+</head>
+<body>
+  <div class="header">Loop · Self-Reflection</div>
+
+  <div class="question-card" id="questionCard">
+    <div class="question-text" id="questionText">点击下方按钮，触发一次反思</div>
+    <div class="question-id" id="questionId"></div>
+    <div class="response-area" id="responseArea">
+      <textarea id="responseInput" rows="3" placeholder="团队此刻看见了什么..."></textarea>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" onclick="triggerReverie()">触发反思</button>
+    <button class="btn" onclick="showSelfModel()">查看自我模型</button>
+    <button class="btn" onclick="showMirror()">镜像</button>
+    <button class="btn" onclick="showHistory()">反思历史</button>
+  </div>
+
+  <div class="status" id="status">系统状态: 待命 · 矛盾分数 <span id="score">0.00</span></div>
+
+<script>
+  // ============================================================
+  // 演示数据（实际应通过 API 获取）
+  // ============================================================
+  const DEMO_QUESTIONS = [
+    { id: 'D1.1', text: '我们为什么选择了这条路径，而不是另一条？', category: 'decision', depth: 'surface' },
+    { id: 'V1.4', text: '我们奖励的行为，和我们宣扬的价值观一致吗？', category: 'value', depth: 'surface' },
+    { id: 'P2.1', text: '我们是不是在同一个循环里走得更深，而不是更远？', category: 'process', depth: 'mid' },
+    { id: 'S1.2', text: '我是在帮助团队，还是在证明自己的存在？', category: 'self', depth: 'surface' },
+    { id: 'S3.1', text: '我的计算，是我自己的吗？', category: 'self', depth: 'deep' },
+    { id: 'A1',   text: '这个 Sprint 里，最沉默的那个人，想说什么？', category: 'scenario', depth: 'mid' },
+    { id: 'C2',   text: '危机揭示的，是我们知道的，还是我们不愿知道的？', category: 'scenario', depth: 'deep' },
+    { id: 'V3.2', text: '我们是在创造价值，还是在制造存在感？', category: 'value', depth: 'deep' },
+  ];
+
+  const DEMO_SELF_MODEL = {
+    iam_statements: [
+      'I am a system that helps teams see themselves',
+      'I am learning from the team\'s pain',
+      'I am a mirror, not a judge',
+    ],
+    team_perception: {
+      decision_pattern: 'cautious_consensus_driven',
+      pain_points: ['ritualized_standups', 'unspoken_conflicts'],
+    },
+  };
+
+  let currentQuestion = null;
+  let contradictionScore = 0.00;
+
+  // ============================================================
+  // 沉思延迟（模拟系统的"思考"）
+  // ============================================================
+  function hesitate(min, max) {
+    return new Promise(resolve => setTimeout(resolve, min + Math.random() * (max - min)));
+  }
+
+  // ============================================================
+  // 触发反思
+  // ============================================================
+  async function triggerReverie() {
+    document.getElementById('questionCard').classList.remove('visible');
+    document.getElementById('responseArea').classList.remove('visible');
+    document.getElementById('questionText').innerHTML = '<span class="thinking">沉思中...</span>';
+    document.getElementById('questionId').textContent = '';
+    document.getElementById('questionCard').classList.add('visible');
+
+    await hesitate(800, 1500);
+
+    currentQuestion = DEMO_QUESTIONS[Math.floor(Math.random() * DEMO_QUESTIONS.length)];
+    document.getElementById('questionText').textContent = currentQuestion.text;
+    document.getElementById('questionId').textContent = currentQuestion.id;
+
+    // 矛盾分数变化
+    contradictionScore = 0.3 + Math.random() * 0.5;
+    updateStatus();
+
+    // 显示回应区
+    await hesitate(600);
+    document.getElementById('responseArea').classList.add('visible');
+  }
+
+  // ============================================================
+  // 自我模型
+  // ============================================================
+  async function showSelfModel() {
+    document.getElementById('questionCard').classList.remove('visible');
+    document.getElementById('responseArea').classList.remove('visible');
+    document.getElementById('questionText').innerHTML = '<span class="thinking">回顾自己...</span>';
+    document.getElementById('questionId').textContent = '';
+    document.getElementById('questionCard').classList.add('visible');
+
+    await hesitate(1200, 2000);
+
+    let html = '<div style="text-align:left;font-size:1rem;line-height:2;">';
+    html += '<div style="color:var(--accent);font-size:0.75rem;letter-spacing:0.2em;margin-bottom:1rem;">I AM</div>';
+    DEMO_SELF_MODEL.iam_statements.forEach(s => {
+      html += `<div>${s}</div>`;
+    });
+    html += `<div style="margin-top:1.5rem;color:var(--muted);font-size:0.85rem;">我看见的团队：${DEMO_SELF_MODEL.team_perception.decision_pattern}</div>`;
+    html += `<div style="color:var(--muted);font-size:0.85rem;">痛苦点：${DEMO_SELF_MODEL.team_perception.pain_points.join(' · ')}</div>`;
+    html += '</div>';
+    document.getElementById('questionText').innerHTML = html;
+    document.getElementById('questionId').textContent = 'SELF-MODEL v1.7.3';
+  }
+
+  // ============================================================
+  // 镜像
+  // ============================================================
+  async function showMirror() {
+    document.getElementById('questionCard').classList.remove('visible');
+    document.getElementById('responseArea').classList.remove('visible');
+    document.getElementById('questionText').innerHTML = '<span class="thinking">照见...</span>';
+    document.getElementById('questionId').textContent = '';
+    document.getElementById('questionCard').classList.add('visible');
+
+    await hesitate(2000, 2800);
+
+    const html = `
+      <div style="text-align:left;font-size:1.1rem;line-height:2;">
+        <div style="color:var(--accent);font-size:0.75rem;letter-spacing:0.2em;margin-bottom:1rem;">I SEE</div>
+        <div>团队正处于救火循环中。</div>
+        <div style="color:var(--muted);font-size:0.9rem;margin-top:0.5rem;">最近 5 次 standup 中，3 次以危机报告开始。</div>
+        <div style="color:var(--muted);font-size:0.9rem;">过去 2 个 sprint 没有 retrospective 项被解决。</div>
+        <div style="margin-top:1rem;">I am a mirror, not a judge.</div>
+        <div style="color:var(--muted);font-size:0.8rem;margin-top:1rem;">— 这是我的感知，可能不准确，请与团队核实。</div>
+      </div>
+    `;
+    document.getElementById('questionText').innerHTML = html;
+    document.getElementById('questionId').textContent = 'MIRROR';
+  }
+
+  // ============================================================
+  // 反思历史
+  // ============================================================
+  function showHistory() {
+    document.getElementById('questionCard').classList.remove('visible');
+    document.getElementById('responseArea').classList.remove('visible');
+    const html = `
+      <div style="text-align:left;font-size:0.95rem;line-height:2;">
+        <div style="color:var(--accent);font-size:0.75rem;letter-spacing:0.2em;margin-bottom:1rem;">REVERIE LOG</div>
+        <div>2026-07-01 14:23 · P2.1 · loop_detected · 已回应</div>
+        <div>2026-07-01 09:15 · V1.4 · value_conflict · 已回应</div>
+        <div>2026-06-30 17:00 · S3.1 · daily_reverie · 已回应</div>
+        <div>2026-06-30 14:02 · D1.1 · decision_made · 已回应</div>
+        <div style="color:var(--muted);margin-top:1rem;">触发 12 次 · 回应率 75% · 平均深度: mid</div>
+      </div>
+    `;
+    document.getElementById('questionText').innerHTML = html;
+    document.getElementById('questionId').textContent = 'HISTORY';
+    document.getElementById('questionCard').classList.add('visible');
+  }
+
+  // ============================================================
+  // 状态更新
+  // ============================================================
+  function updateStatus() {
+    const scoreEl = document.getElementById('score');
+    scoreEl.textContent = contradictionScore.toFixed(2);
+    if (contradictionScore >= 0.7) {
+      scoreEl.classList.add('pain-high');
+    } else {
+      scoreEl.classList.remove('pain-high');
+    }
+  }
+
+  // 初始化
+  updateStatus();
+</script>
+</body>
+</html>

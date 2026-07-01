@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loop - Main Circle Prototype</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000;
+            color: #fff;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Glass Container */
+        .glass-container {
+            width: 500px;
+            height: 500px;
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            box-shadow:
+                0 25px 50px -12px rgba(0, 0, 0, 0.5),
+                inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+        }
+
+        /* Main Circle Canvas */
+        #mainCircle {
+            border-radius: 50%;
+            cursor: none;
+        }
+
+        /* Status Text */
+        .status-text {
+            position: absolute;
+            bottom: 40px;
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.6);
+            text-align: center;
+            width: 100%;
+        }
+
+        /* Control Panel */
+        .controls {
+            position: absolute;
+            top: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 20px;
+            z-index: 10;
+        }
+
+        .control-btn {
+            padding: 12px 24px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 30px;
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+            backdrop-filter: blur(10px);
+        }
+
+        .control-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.3);
+        }
+
+        .control-btn:active {
+            transform: translateY(0);
+        }
+
+        /* Reflection Overlay */
+        .reflection-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            border-radius: 20px;
+            backdrop-filter: blur(20px);
+        }
+
+        .reflection-question {
+            font-size: 24px;
+            font-weight: 300;
+            text-align: center;
+            max-width: 400px;
+            line-height: 1.6;
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        /* Animation Classes */
+        .pulse {
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .breathe {
+            animation: breathe 4s ease-in-out infinite;
+        }
+
+        @keyframes breathe {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+    <div class="glass-container">
+        <canvas id="mainCircle" width="400" height="400"></canvas>
+
+        <div class="controls">
+            <button class="control-btn" onclick="showNormal()">Normal</button>
+            <button class="control-btn" onclick="showReverie()">Reverie</button>
+            <button class="control-btn" onclick="showEvolution()">Evolution</button>
+            <button class="control-btn" onclick="showPain()">Pain</button>
+        </div>
+
+        <div class="status-text">
+            <span id="statusText">System Active</span>
+        </div>
+
+        <div class="reflection-overlay" id="reflectionOverlay">
+            <div class="reflection-question" id="reflectionQuestion">
+                Why do I exist?
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Main Circle Implementation
+        class MainCircle {
+            constructor(canvasId) {
+                this.canvas = document.getElementById(canvasId);
+                this.ctx = this.canvas.getContext('2d');
+                this.width = this.canvas.width;
+                this.height = this.canvas.height;
+                this.centerX = this.width / 2;
+                this.centerY = this.height / 2;
+                this.radius = 150;
+                this.color = '#007AFF';
+                this.glow = true;
+                this.text = '';
+                this.pulse = null;
+                this.breathPhase = 0;
+                this.animationId = null;
+
+                this.setupEventListeners();
+                this.animate();
+            }
+
+            setupEventListeners() {
+                // Mouse presence detection
+                this.canvas.addEventListener('mouseenter', () => {
+                    this.setColor('#007AFF');
+                });
+
+                this.canvas.addEventListener('mouseleave', () => {
+                    this.setColor('#666666');
+                });
+            }
+
+            animate() {
+                this.ctx.clearRect(0, 0, this.width, this.height);
+
+                // Update breathing effect
+                this.breathPhase += 0.02;
+                const breathScale = Math.sin(this.breathPhase) * 0.05 + 1;
+                const currentRadius = this.radius * breathScale;
+
+                // Draw glow effect
+                if (this.glow) {
+                    this.drawGlow(currentRadius);
+                }
+
+                // Draw main circle
+                this.drawCircle(currentRadius);
+
+                // Draw pulse effect
+                if (this.pulse) {
+                    this.drawPulse(currentRadius);
+                }
+
+                // Draw text
+                if (this.text) {
+                    this.drawText();
+                }
+
+                this.animationId = requestAnimationFrame(() => this.animate());
+            }
+
+            drawGlow(radius) {
+                const gradient = this.ctx.createRadialGradient(
+                    this.centerX, this.centerY, 0,
+                    this.centerX, this.centerY, radius * 1.5
+                );
+
+                gradient.addColorStop(0, this.color + '40');
+                gradient.addColorStop(1, this.color + '00');
+
+                this.ctx.fillStyle = gradient;
+                this.ctx.fillRect(0, 0, this.width, this.height);
+            }
+
+            drawCircle(radius) {
+                // Create gradient for 3D effect
+                const gradient = this.ctx.createRadialGradient(
+                    this.centerX - radius / 3,
+                    this.centerY - radius / 3,
+                    0,
+                    this.centerX,
+                    this.centerY,
+                    radius
+                );
+
+                gradient.addColorStop(0, this.lightenColor(this.color, 20));
+                gradient.addColorStop(0.7, this.color);
+                gradient.addColorStop(1, this.darkenColor(this.color, 20));
+
+                // Draw main circle
+                this.ctx.beginPath();
+                this.ctx.arc(this.centerX, this.centerY, radius, 0, Math.PI * 2);
+                this.ctx.fillStyle = gradient;
+                this.ctx.fill();
+
+                // Add subtle edge highlight
+                this.ctx.strokeStyle = this.lightenColor(this.color, 40);
+                this.ctx.lineWidth = 2;
+                this.ctx.stroke();
+            }
+
+            drawPulse(radius) {
+                const time = Date.now() / 1000;
+                const pulseScale = Math.sin(time * this.pulse.speed) * this.pulse.intensity + 1;
+
+                this.ctx.save();
+                this.ctx.globalAlpha = 0.3;
+                this.ctx.beginPath();
+                this.ctx.arc(
+                    this.centerX,
+                    this.centerY,
+                    radius * pulseScale,
+                    0,
+                    Math.PI * 2
+                );
+                this.ctx.fillStyle = this.color;
+                this.ctx.fill();
+                this.ctx.restore();
+            }
+
+            drawText() {
+                this.ctx.save();
+
+                // Text shadow
+                this.ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+                this.ctx.shadowBlur = 4;
+                this.ctx.shadowOffsetX = 0;
+                this.ctx.shadowOffsetY = 2;
+
+                // Draw text
+                this.ctx.fillStyle = '#FFFFFF';
+                this.ctx.font = '16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+                this.ctx.textAlign = 'center';
+                this.ctx.textBaseline = 'middle';
+
+                const lines = this.text.split('\n');
+                const lineHeight = 20;
+                const startY = this.centerY - (lines.length - 1) * lineHeight / 2;
+
+                lines.forEach((line, index) => {
+                    this.ctx.fillText(
+                        line,
+                        this.centerX,
+                        startY + index * lineHeight
+                    );
+                });
+
+                this.ctx.restore();
+            }
+
+            setColor(color) {
+                this.color = color;
+            }
+
+            setText(text) {
+                this.text = text;
+            }
+
+            setPulse(speed, intensity) {
+                this.pulse = { speed, intensity };
+            }
+
+            clearPulse() {
+                this.pulse = null;
+            }
+
+            showReverie(question) {
+                this.setColor('#888888');
+                this.setText(question);
+                this.clearPulse();
+                document.getElementById('statusText').textContent = 'In Reflection';
+
+                // Show reflection overlay
+                const overlay = document.getElementById('reflectionOverlay');
+                overlay.style.display = 'flex';
+
+                setTimeout(() => {
+                    overlay.style.display = 'none';
+                }, 5000);
+            }
+
+            showEvolution() {
+                this.setColor('#00FF00');
+                this.setText('evolving...');
+                this.clearPulse();
+                document.getElementById('statusText').textContent = 'Evolving';
+
+                setTimeout(() => {
+                    this.showNormal();
+                }, 3000);
+            }
+
+            showPain(type) {
+                const colors = {
+                    frustration: '#FFB6C1',
+                    uncertainty: '#87CEEB',
+                    misalignment: '#DDA0DD',
+                    burnout: '#F0E68C'
+                };
+
+                this.setColor(colors[type]);
+                this.setText(type);
+                this.setPulse(2, 0.5);
+                document.getElementById('statusText').textContent = `Experiencing ${type}`;
+            }
+
+            showNormal() {
+                this.setColor('#007AFF');
+                this.setText('');
+                this.clearPulse();
+                document.getElementById('statusText').textContent = 'System Active';
+            }
+
+            lightenColor(color, percent) {
+                const num = parseInt(color.replace('#', ''), 16);
+                const amt = Math.round(2.55 * percent);
+                const R = (num >> 16) + amt;
+                const G = (num >> 8 & 0x00FF) + amt;
+                const B = (num & 0x0000FF) + amt;
+                return '#' + (0x1000000 + (R < 255 ? R < 1 ? 0 : R : 255) * 0x10000 +
+                    (G < 255 ? G < 1 ? 0 : G : 255) * 0x100 +
+                    (B < 255 ? B < 1 ? 0 : B : 255)).toString(16).slice(1);
+            }
+
+            darkenColor(color, percent) {
+                return this.lightenColor(color, -percent);
+            }
+        }
+
+        // Initialize main circle
+        const mainCircle = new MainCircle('mainCircle');
+
+        // Control functions
+        function showNormal() {
+            mainCircle.showNormal();
+        }
+
+        function showReverie() {
+            const questions = [
+                'Why do I exist?',
+                'What is my purpose?',
+                'How do I help?',
+                'What do I learn?',
+                'Who am I becoming?'
+            ];
+            const randomQuestion = questions[Math.floor(Math.random() * questions.length)];
+            mainCircle.showReverie(randomQuestion);
+        }
+
+        function showEvolution() {
+            mainCircle.showEvolution();
+        }
+
+        function showPain() {
+            const types = ['frustration', 'uncertainty', 'misalignment', 'burnout'];
+            const randomType = types[Math.floor(Math.random() * types.length)];
+            mainCircle.showPain(randomType);
+        }
+
+        // Auto-show reflection after 10 seconds
+        setTimeout(() => {
+            showReverie();
+        }, 10000);
+    </script>
+</body>
+</html>

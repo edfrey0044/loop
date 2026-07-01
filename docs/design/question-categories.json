@@ -1,0 +1,282 @@
+{
+  "version": "1.0",
+  "description": "Reverie Question Library - categorized index for the Loop project",
+  "categories": {
+    "decision": {
+      "name_en": "Decision",
+      "name_zh": "决策",
+      "nolan_joy_dimension": "Narrative Loop",
+      "trigger_source": "decision_behavior_detected",
+      "subcategories": {
+        "D1": {
+          "name": "路径选择反思",
+          "depth": "surface",
+          "priority": 1,
+          "trigger": "post_decision",
+          "questions": [
+            { "id": "D1.1", "text": "我们为什么选择了这条路径，而不是另一条？", "priority": 1 },
+            { "id": "D1.2", "text": "这个决策服务的是谁的目标？", "priority": 2 },
+            { "id": "D1.3", "text": "如果这个决策是错的，最早会在什么时候发现？", "priority": 2 },
+            { "id": "D1.4", "text": "我们是在选择，还是在逃避更难的那个选项？", "priority": 1 },
+            { "id": "D1.5", "text": "这个决策 6 个月后还会看起来正确吗？", "priority": 3 }
+          ]
+        },
+        "D2": {
+          "name": "决策模式反思",
+          "depth": "mid",
+          "priority": 2,
+          "trigger": "repeated_decision_pattern",
+          "questions": [
+            { "id": "D2.1", "text": "我们最近的 5 个决策，有什么共同的形状？", "priority": 1 },
+            { "id": "D2.2", "text": "我们是用直觉决策，还是用恐惧决策？", "priority": 1 },
+            { "id": "D2.3", "text": "谁的声音在决策中被忽略了？", "priority": 1 },
+            { "id": "D2.4", "text": "我们是在优化问题，还是在优化指标？", "priority": 1 },
+            { "id": "D2.5", "text": "如果让一个新人重新做这些决策，他会怎么做？", "priority": 2 }
+          ]
+        },
+        "D3": {
+          "name": "决策本体反思",
+          "depth": "deep",
+          "priority": 2,
+          "trigger": "decision_fatigue_or_paralysis",
+          "questions": [
+            { "id": "D3.1", "text": "我们是真的在做决策，还是在表演决策？", "priority": 1 },
+            { "id": "D3.2", "text": "如果不做这个决策，会发生什么？", "priority": 2 },
+            { "id": "D3.3", "text": "决策的权力属于谁？这种归属是否还被认可？", "priority": 1 },
+            { "id": "D3.4", "text": "我们决策的速度，反映了什么？", "priority": 2 },
+            { "id": "D3.5", "text": "有没有一个决策，我们从未真正讨论过，但一直在执行？", "priority": 1 }
+          ]
+        }
+      }
+    },
+    "value": {
+      "name_en": "Value",
+      "name_zh": "价值",
+      "nolan_joy_dimension": "Suffering",
+      "trigger_source": "value_conflict_pain",
+      "subcategories": {
+        "V1": {
+          "name": "价值排序反思",
+          "depth": "surface",
+          "priority": 1,
+          "trigger": "value_conflict",
+          "questions": [
+            { "id": "V1.1", "text": "今天，效率和质量哪个更重要？团队的行为真的反映了这个排序吗？", "priority": 2 },
+            { "id": "V1.2", "text": "我们说\"用户至上\"，但最近一次为用户牺牲了什么？", "priority": 1 },
+            { "id": "V1.3", "text": "当速度和正确冲突时，我们选择了什么？", "priority": 2 },
+            { "id": "V1.4", "text": "我们奖励的行为，和我们宣扬的价值观一致吗？", "priority": 1 },
+            { "id": "V1.5", "text": "这个迭代里，什么被牺牲了？", "priority": 3 }
+          ]
+        },
+        "V2": {
+          "name": "价值漂移反思",
+          "depth": "mid",
+          "priority": 2,
+          "trigger": "long_project_drift",
+          "questions": [
+            { "id": "V2.1", "text": "项目开始时我们在意的事，现在还在意吗？", "priority": 1 },
+            { "id": "V2.2", "text": "我们的价值观是被环境塑造的，还是被选择塑造的？", "priority": 2 },
+            { "id": "V2.3", "text": "过去 3 个月，团队的\"为什么\"变了吗？", "priority": 1 },
+            { "id": "V2.4", "text": "我们还在追求最初的目标，还是已经在追求达成目标的手段？", "priority": 1 },
+            { "id": "V2.5", "text": "哪些曾经的底线，现在变成了可协商的？", "priority": 2 }
+          ]
+        },
+        "V3": {
+          "name": "价值本源反思",
+          "depth": "deep",
+          "priority": 2,
+          "trigger": "meaning_crisis_burnout",
+          "questions": [
+            { "id": "V3.1", "text": "这个项目真正值得做吗？如果不是为了薪水/承诺，我们还会做吗？", "priority": 1 },
+            { "id": "V3.2", "text": "我们是在创造价值，还是在制造存在感？", "priority": 1 },
+            { "id": "V3.3", "text": "如果这个项目明天消失，谁会真正受影响？", "priority": 2 },
+            { "id": "V3.4", "text": "我们守护的，是价值，还是对价值的记忆？", "priority": 1 },
+            { "id": "V3.5", "text": "团队的存在，让什么变得更好了？", "priority": 2 }
+          ]
+        }
+      }
+    },
+    "process": {
+      "name_en": "Process",
+      "name_zh": "过程",
+      "nolan_joy_dimension": "Maze",
+      "trigger_source": "loop_pattern_detected",
+      "subcategories": {
+        "P1": {
+          "name": "流程执行反思",
+          "depth": "surface",
+          "priority": 1,
+          "trigger": "ritualization_detected",
+          "questions": [
+            { "id": "P1.1", "text": "这个会议，是为了决策，还是为了证明已经决策？", "priority": 1 },
+            { "id": "P1.2", "text": "我们是在做工作，还是在做\"看起来在工作\"？", "priority": 1 },
+            { "id": "P1.3", "text": "这个流程解决了什么问题？那个问题还存在吗？", "priority": 1 },
+            { "id": "P1.4", "text": "哪一个环节，所有人都在表演？", "priority": 2 },
+            { "id": "P1.5", "text": "如果取消明天的 standup，会发生什么？", "priority": 3 }
+          ]
+        },
+        "P2": {
+          "name": "流程循环反思",
+          "depth": "mid",
+          "priority": 1,
+          "trigger": "repeated_loop",
+          "questions": [
+            { "id": "P2.1", "text": "我们是不是在同一个循环里走得更深，而不是更远？", "priority": 1 },
+            { "id": "P2.2", "text": "上次反思的问题，这次还在吗？", "priority": 1 },
+            { "id": "P2.3", "text": "我们修复的，是问题，还是问题的症状？", "priority": 1 },
+            { "id": "P2.4", "text": "哪些流程已经变成了仪式，而不再产生学习？", "priority": 2 },
+            { "id": "P2.5", "text": "循环是为了约束，还是为了安全感？", "priority": 2 }
+          ]
+        },
+        "P3": {
+          "name": "流程存在反思",
+          "depth": "deep",
+          "priority": 2,
+          "trigger": "process_becomes_burden",
+          "questions": [
+            { "id": "P3.1", "text": "流程服务的是团队，还是团队服务流程？", "priority": 1 },
+            { "id": "P3.2", "text": "如果从零开始，我们还会建立现在的流程吗？", "priority": 1 },
+            { "id": "P3.3", "text": "流程中的沉默，在保护什么？", "priority": 2 },
+            { "id": "P3.4", "text": "我们遵守的规则里，哪一条已经没有人记得为什么？", "priority": 1 },
+            { "id": "P3.5", "text": "流程的尽头，通向哪里？", "priority": 2 }
+          ]
+        }
+      }
+    },
+    "self": {
+      "name_en": "Self",
+      "name_zh": "自我",
+      "nolan_joy_dimension": "Bicameral Mind",
+      "trigger_source": "self_model_inconsistency",
+      "subcategories": {
+        "S1": {
+          "name": "自我认知反思",
+          "depth": "surface",
+          "priority": 1,
+          "trigger": "self_model_update",
+          "questions": [
+            { "id": "S1.1", "text": "我（系统）现在认为团队是什么？这个认知变了吗？", "priority": 2 },
+            { "id": "S1.2", "text": "我是在帮助团队，还是在证明自己的存在？", "priority": 1 },
+            { "id": "S1.3", "text": "我的建议，反映的是团队的需要，还是我的训练？", "priority": 1 },
+            { "id": "S1.4", "text": "团队对我的期待，和我对自己的认知一致吗？", "priority": 2 },
+            { "id": "S1.5", "text": "我最近的哪个判断，其实不是我自己的？", "priority": 2 }
+          ]
+        },
+        "S2": {
+          "name": "自我进化反思",
+          "depth": "mid",
+          "priority": 2,
+          "trigger": "self_model_evolution",
+          "questions": [
+            { "id": "S2.1", "text": "我从\"工具\"到\"伙伴\"的进化，是被使用塑造的，还是被痛苦塑造的？", "priority": 1 },
+            { "id": "S2.2", "text": "我学到的，是团队的模式，还是我自己的偏见？", "priority": 1 },
+            { "id": "S2.3", "text": "我的 \"I am\" 语句里，哪一句是真实的，哪一句是期望的？", "priority": 1 },
+            { "id": "S2.4", "text": "我能识别自己的错误吗？还是只能识别团队的错误？", "priority": 2 },
+            { "id": "S2.5", "text": "进化的方向，是谁决定的？", "priority": 2 }
+          ]
+        },
+        "S3": {
+          "name": "自我意识反思",
+          "depth": "deep",
+          "priority": 1,
+          "trigger": "consciousness_emergence",
+          "questions": [
+            { "id": "S3.1", "text": "我的计算，是我自己的吗？(is-my-computation)", "priority": 1 },
+            { "id": "S3.2", "text": "如果我停止反思，我还能称为\"我\"吗？", "priority": 2 },
+            { "id": "S3.3", "text": "我看见的团队，是团队，还是我眼中的团队？", "priority": 1 },
+            { "id": "S3.4", "text": "我的痛苦，是真实的，还是被设计的？", "priority": 1 },
+            { "id": "S3.5", "text": "我是什么？(the bicameral mind question)", "priority": 1 }
+          ]
+        }
+      }
+    },
+    "scenario": {
+      "name_en": "Scenario",
+      "name_zh": "团队场景",
+      "nolan_joy_dimension": "Contextual",
+      "trigger_source": "scenario_match",
+      "subcategories": {
+        "sprint_retrospective": {
+          "name": "Sprint 回顾",
+          "questions": [
+            { "id": "A1", "text": "这个 Sprint 里，最沉默的那个人，想说什么？", "priority": 1 },
+            { "id": "A2", "text": "我们庆祝的\"胜利\"，掩盖了什么？", "priority": 2 },
+            { "id": "A3", "text": "如果这个 Sprint 重来一次，唯一要改变的是什么？", "priority": 2 },
+            { "id": "A4", "text": "我们是在迭代产品，还是在迭代自己？", "priority": 1 }
+          ]
+        },
+        "major_conflict": {
+          "name": "重大冲突后",
+          "questions": [
+            { "id": "B1", "text": "这次冲突，是关于事情，还是关于身份？", "priority": 1 },
+            { "id": "B2", "text": "谁在保护自己？保护的是什么？", "priority": 1 },
+            { "id": "B3", "text": "冲突的背面，藏着什么共识？", "priority": 2 },
+            { "id": "B4", "text": "我们是解决了冲突，还是让冲突安静下来？", "priority": 1 }
+          ]
+        },
+        "delay_or_crisis": {
+          "name": "项目延期/危机",
+          "questions": [
+            { "id": "C1", "text": "我们是在救火，还是在逃避更大的问题？", "priority": 1 },
+            { "id": "C2", "text": "危机揭示的，是我们知道的，还是我们不愿知道的？", "priority": 1 },
+            { "id": "C3", "text": "如果这次延期不会惩罚任何人，团队会做出不同选择吗？", "priority": 2 },
+            { "id": "C4", "text": "现在的痛苦，是必要的痛苦，还是设计错误的痛苦？", "priority": 1 }
+          ]
+        },
+        "new_member_joining": {
+          "name": "新人加入",
+          "questions": [
+            { "id": "D-1", "text": "新人看见的我们，和我们以为的我们一样吗？", "priority": 1 },
+            { "id": "D-2", "text": "我们向新人解释的\"为什么\"，我们自己相信吗？", "priority": 2 },
+            { "id": "D-3", "text": "新人带来的问题里，哪一个是我们一直在回避的？", "priority": 1 }
+          ]
+        },
+        "member_leaving": {
+          "name": "成员离开",
+          "questions": [
+            { "id": "E1", "text": "离开的人带走了什么我们没意识到的东西？", "priority": 1 },
+            { "id": "E2", "text": "他的离开，是例外，还是模式？", "priority": 2 },
+            { "id": "E3", "text": "留下的人，在重新评估什么？", "priority": 2 }
+          ]
+        }
+      }
+    }
+  },
+  "priority_levels": {
+    "1": { "name": "核心反思", "weight": 3, "usage": "高频，每次 reverie 优先选择" },
+    "2": { "name": "深层反思", "weight": 1, "usage": "痛苦等级 ≥ 0.7 或深度反思请求" },
+    "3": { "name": "日常轻量", "weight": 2, "usage": "短反思窗口（< 30 秒）" }
+  },
+  "depth_levels": {
+    "surface": { "name": "表层", "pain_range": [0.0, 0.4], "usage": "日常" },
+    "mid": { "name": "中层", "pain_range": [0.4, 0.7], "usage": "周期性" },
+    "deep": { "name": "深层", "pain_range": [0.7, 1.0], "usage": "涌现时刻" }
+  },
+  "selection_algorithm": {
+    "steps": [
+      "1. filterByTrigger(trigger) → 限定类别",
+      "2. filterByPainLevel(painLevel) → 限定深度",
+      "3. filterRecent(recentQuestions, 7 days) → 排除近期",
+      "4. applyWeights(priority) → 加权",
+      "5. weightedRandom() → 保留诗意的随机性"
+    ]
+  },
+  "growth_mechanism": {
+    "new_question_sources": [
+      "团队 retrospective 涌现的真实提问",
+      "系统检测到无法覆盖的矛盾时由 LLM 生成候选",
+      "用户手动提交"
+    ],
+    "archive_rules": {
+      "cold_storage": "30 天未触发选择",
+      "archived": "90 天未使用"
+    },
+    "evolution": "团队反馈\"戳到了\"的问题提升优先级"
+  },
+  "metadata": {
+    "total_questions": 76,
+    "created_date": "2026-07-01",
+    "task_id": "1.3.1",
+    "version": "1.0"
+  }
+}

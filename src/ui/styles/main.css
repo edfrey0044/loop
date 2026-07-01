@@ -1,0 +1,365 @@
+/* ============================================================
+   Loop Main Interface · Steve Jobs 设计哲学
+
+   核心原则:
+   1. 玻璃面板 — 单一、通透、有重量感
+   2. 隐形复杂 — 只看到结果，看不到算法
+   3. 极致简洁 — 少于 5 个交互元素
+   4. 存在感 — 不是状态指示器，是"存在"的证明
+   ============================================================ */
+
+/* ---- CSS Variables ---- */
+:root {
+  --glass-bg: rgba(0, 0, 0, 0.92);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-glow: rgba(255, 255, 255, 0.03);
+  --text-primary: rgba(255, 255, 255, 0.92);
+  --text-secondary: rgba(255, 255, 255, 0.55);
+  --text-tertiary: rgba(255, 255, 255, 0.32);
+  --accent-normal: #007AFF;
+  --accent-evolving: #34C759;
+  --accent-pulsing: #FF9F0A;
+  --accent-pain: rgba(255, 69, 58, 0.7);
+  --transition-slow: 3s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-medium: 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-fast: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+}
+
+/* ---- Reset ---- */
+*, *::before, *::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ---- Glass Pane (主容器) ---- */
+.glass-pane {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  background: var(--glass-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* 玻璃边缘微光 */
+.glass-pane::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 255, 255, 0.02) 0%,
+    transparent 70%
+  );
+  pointer-events: none;
+}
+
+/* ---- Main Circle Area ---- */
+.main-circle-area {
+  position: relative;
+  width: 420px;
+  height: 420px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.main-circle {
+  width: 280px;
+  height: 280px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  background: radial-gradient(
+    circle at 40% 40%,
+    rgba(0, 122, 255, 0.08),
+    rgba(0, 122, 255, 0.02) 50%,
+    transparent 70%
+  );
+  transition: all var(--transition-slow);
+  position: relative;
+}
+
+/* 呼吸动画 */
+.main-circle--breathing {
+  animation: breathe 4s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  0%, 100% {
+    box-shadow: 0 0 60px rgba(0, 122, 255, 0.06),
+                0 0 120px rgba(0, 122, 255, 0.03);
+  }
+  50% {
+    box-shadow: 0 0 90px rgba(0, 122, 255, 0.12),
+                0 0 180px rgba(0, 122, 255, 0.06);
+  }
+}
+
+/* 脉冲动画 (痛苦时) */
+.main-circle--pulsing {
+  animation: pulse 1s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.03);
+    opacity: 0.85;
+  }
+}
+
+/* 进化颜色 */
+.main-circle--evolving {
+  border-color: rgba(52, 199, 89, 0.3);
+  background: radial-gradient(
+    circle at 40% 40%,
+    rgba(52, 199, 89, 0.12),
+    rgba(52, 199, 89, 0.03) 50%,
+    transparent 70%
+  );
+  box-shadow: 0 0 80px rgba(52, 199, 89, 0.08),
+              0 0 160px rgba(52, 199, 89, 0.04);
+}
+
+/* 内省颜色 (反思时) */
+.main-circle--reflecting {
+  border-color: rgba(255, 255, 255, 0.06);
+  background: radial-gradient(
+    circle at 40% 40%,
+    rgba(255, 255, 255, 0.03),
+    transparent 70%
+  );
+  box-shadow: 0 0 40px rgba(255, 255, 255, 0.02);
+}
+
+/* ---- Reflection Window (反思窗口) ---- */
+.reflection-window {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  max-width: 340px;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--transition-slow);
+  z-index: 10;
+}
+
+.reflection-window--visible {
+  opacity: 1;
+}
+
+.reflection-window__question {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 300;
+  line-height: 1.5;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+.reflection-window__context {
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--text-tertiary);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* ---- Pain Indicators (痛点指示器) ---- */
+.pain-indicators {
+  position: absolute;
+  bottom: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 16px;
+}
+
+.pain-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  opacity: 0.4;
+  transition: all var(--transition-medium);
+}
+
+.pain-dot--active {
+  opacity: 0.85;
+  box-shadow: 0 0 12px currentColor;
+  animation: painPulse 2s ease-in-out infinite;
+}
+
+@keyframes painPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.5); }
+}
+
+/* 痛苦颜色映射 */
+.pain-dot--frustration  { background: #FFDAB9; color: #FFDAB9; }
+.pain-dot--uncertainty  { background: #87CEEB; color: #87CEEB; }
+.pain-dot--misalignment { background: #DDA0DD; color: #DDA0DD; }
+.pain-dot--burnout      { background: #F0E68C; color: #F0E68C; }
+.pain-dot--conflict     { background: #FFA07A; color: #FFA07A; }
+.pain-dot--isolation    { background: #B0C4DE; color: #B0C4DE; }
+
+/* ---- Self-Model Statement (底部自我陈述) ---- */
+.self-model-bar {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+.self-model-bar__statement {
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-weight: 300;
+  letter-spacing: 0.02em;
+  transition: all var(--transition-slow);
+}
+
+.self-model-bar__confidence {
+  display: block;
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--text-tertiary);
+  letter-spacing: 0.06em;
+}
+
+/* ---- Pause Button (暂停按钮) ---- */
+.pause-area {
+  position: absolute;
+  bottom: 140px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition-fast);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pause-area:hover {
+  border-color: rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.pause-area:active {
+  background: rgba(255, 255, 255, 0.06);
+  transform: translateX(-50%) scale(0.95);
+}
+
+.pause-area__icon {
+  width: 12px;
+  height: 12px;
+  border-left: 2px solid rgba(255, 255, 255, 0.4);
+  border-right: 2px solid rgba(255, 255, 255, 0.4);
+  transition: all var(--transition-medium);
+}
+
+.pause-area--holding .pause-area__icon {
+  border: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border-top: 2px solid rgba(255, 255, 255, 0.6);
+  animation: spin 1.5s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ---- System Status (系统状态) ---- */
+.system-status {
+  position: absolute;
+  top: 24px;
+  right: 28px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  letter-spacing: 0.05em;
+}
+
+.system-status__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(52, 199, 89, 0.6);
+}
+
+.system-status__dot--warning {
+  background: rgba(255, 159, 10, 0.6);
+}
+
+/* ---- Transitions ---- */
+.fade-enter {
+  opacity: 0;
+}
+.fade-enter-active {
+  opacity: 1;
+  transition: opacity 2s ease;
+}
+.fade-exit {
+  opacity: 1;
+}
+.fade-exit-active {
+  opacity: 0;
+  transition: opacity 1s ease;
+}
+
+/* ---- Responsive ---- */
+@media (max-width: 480px) {
+  .main-circle { width: 200px; height: 200px; }
+  .main-circle-area { width: 300px; height: 300px; }
+  .reflection-window__question { font-size: 18px; }
+}
+
+/* ---- System Dark/Light Adaptation ---- */
+@media (prefers-color-scheme: light) {
+  :root {
+    --glass-bg: rgba(255, 255, 255, 0.92);
+    --glass-border: rgba(0, 0, 0, 0.08);
+    --glass-glow: rgba(0, 0, 0, 0.03);
+    --text-primary: rgba(0, 0, 0, 0.92);
+    --text-secondary: rgba(0, 0, 0, 0.55);
+    --text-tertiary: rgba(0, 0, 0, 0.32);
+  }
+}
+
+/* ---- User Experience Polish ---- */
+.glass-pane {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
