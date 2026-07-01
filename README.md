@@ -139,7 +139,7 @@ src/
 
 **EdFrey** · 公众号 **「奔跑的键盘侠」**
 
-- GitHub: [@edfrey](https://github.com/edfrey)
+- GitHub: [@edfrey](https://github.com/edfrey0044)
 - 公众号: 奔跑的键盘侠
 
 ## 📄 许可证
